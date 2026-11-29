@@ -18,7 +18,8 @@ use relay_bp::bp::relay::{RelayDecoder, RelayDecoderConfig, StoppingCriterion};
 use relay_bp::decoder::Bit;
 
 macro_rules! create_bp_interface {
-    ($name: ident, $type: ident) => {
+    ($name: ident, $type: ident, $doc: literal) => {
+        #[doc = $doc]
         #[pyclass(extends=DynDecoder, subclass, module = "bp")]
         #[allow(dead_code)]
         pub struct $name {}
@@ -28,7 +29,7 @@ macro_rules! create_bp_interface {
             #[new]
             #[pyo3(signature = (check_matrix, error_priors, alpha=None, alpha_iteration_scaling_factor=1.0, gamma0=0.1, data_scale_value=None, max_data_value=None, pre_iter=80, num_sets=300,
                 set_max_iter=60, gamma_dist_interval=(-0.24, 0.66), explicit_gammas=None, stop_nconv=1,
-                stopping_criterion="nconv".to_string(), logging=false, seed=0))]
+                stopping_criterion="nconv".to_string(), logging=false, seed=0, min_log_prior_ratio=None))]
             #[allow(clippy::missing_transmute_annotations, clippy::too_many_arguments)]
             pub fn new(
                 py: Python<'_>,
@@ -48,7 +49,8 @@ macro_rules! create_bp_interface {
                 stopping_criterion: String,
                 logging: bool,
                 seed: u64,
-            ) -> PyResult<(Self, DynDecoder)> {
+                min_log_prior_ratio: Option<f64>,
+            ) -> PyResult<PyClassInitializer<Self>> {
                 let min_sum_decoder = Self {};
 
                 let min_sum_config = MinSumDecoderConfig {
@@ -60,7 +62,8 @@ macro_rules! create_bp_interface {
                     data_scale_value,
                     max_data_value,
                     int_bits: None,
-                    frac_bits: None
+                    frac_bits: None,
+                    min_log_prior_ratio,
                 };
 
                 let stopping_criterion = match stopping_criterion.as_str() {
@@ -91,7 +94,7 @@ macro_rules! create_bp_interface {
                 );
 
                 let dyn_decoder = DynDecoder(Box::new(inner_decoder));
-                Ok((min_sum_decoder, dyn_decoder))
+                Ok(PyClassInitializer::from(dyn_decoder).add_subclass(min_sum_decoder))
             }
 
             pub fn decode<'py>(
@@ -146,7 +149,23 @@ macro_rules! create_bp_interface {
     };
 }
 
-create_bp_interface!(RelayDecoderF32, f32);
-create_bp_interface!(RelayDecoderF64, f64);
-create_bp_interface!(RelayDecoderI32, i32);
-create_bp_interface!(RelayDecoderI64, i64);
+create_bp_interface!(
+    RelayDecoderF32,
+    f32,
+    "Relay-BP decoder with 32-bit floating-point messages."
+);
+create_bp_interface!(
+    RelayDecoderF64,
+    f64,
+    "Relay-BP decoder with 64-bit floating-point messages."
+);
+create_bp_interface!(
+    RelayDecoderI32,
+    i32,
+    "Relay-BP decoder with 32-bit integer messages.\n\nThe integer implementations are not tested beyond basic checks and may not work as expected."
+);
+create_bp_interface!(
+    RelayDecoderI64,
+    i64,
+    "Relay-BP decoder with 64-bit integer messages.\n\nThe integer implementations are not tested beyond basic checks and may not work as expected."
+);

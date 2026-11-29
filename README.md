@@ -32,6 +32,9 @@ Relay-BP achieves order-of-magnitude improvements in decoding performance for bi
 - Logical Operations on/between BB code modules ([arXiv:2506.03094](https://arxiv.org/abs/2506.03094))
 - Rotated Surface Codes
 
+**⚡ GPU Implementation**
+[Pelagos](https://github.com/quantum-supercomputing/pelagos) is a GPU-accelerated implementation of Relay-BP written in Triton, for NVIDIA, AMD and Intel GPUs. Its interface is compatible with this package.
+
 **💬 Get Involved**
 We’re actively exploring Relay-BP and its potential extensions. If you're interested in contributing, experimenting, or just curious, feel free to:
 - Open an issue for discussion
@@ -200,12 +203,16 @@ Below we summarize the parameters impacting decoding and runtime performance:
 - `gamma_dist_interval`: The uniform distribution range to select uniformly random memory weights over. The performance of Relay-BP is highly sensitive to this value and should be tuned as in the code analysis [notebooks](./examples/).
 - `explicit_gammas`: Instead of selecting gammas from a uniform distribution they may be specified for each error variable. This is a 2D array of `np.float64` of shape `(num_sets, num_errors)`.
 - `stop_nconv`: How many Relay ensemble solutions to find before terminating. Setting this value greater than one can better explore the solution space to improve decoding performance at the cost of running more ensemble elements (up to the max of `num_sets`).
+- `seed`: The seed for the random memory weights. Every decode starts again from this seed, so a shot's decoding depends only on its own syndrome, not on the shots decoded before it or on `parallel`.
 
 While we make no direct claims about the performance of this implementation, it performs relatively well due to its Rust implementation which is backed by an efficient sparse array message-passing data structure with a contiguous memory layout.
 
 #### Sinter
 When running with Sinter we have noticed a relatively significant performance difference between using the packages builtin parallelism with `parallel=True` and Sinter's multiprocessing approach
 to task-scheduled parallelism. For large simulations it may be important to consider a different parallelism/batching strategy with Sinter but we have not explored this in detail.
+
+Sinter only receives the predicted observables from a decoder, so a shot whose decoding did not converge is counted as a success when its predicted observables happen to be right.
+The example [surface_code_ler.py](./examples/surface_code_ler.py) decodes with `decode_detailed_batch` instead and counts unconverged shots as failures.
 
 
 ### Additional comments/features
@@ -214,6 +221,7 @@ to task-scheduled parallelism. For large simulations it may be important to cons
 - Detailed execution information may be reported with `decode_detailed` and `decode_detailed_batch` returning a `DecodeResult`.
 - A variety of Relay-BP implementation data types are available such as `RelayDecoderF32/RelayDecoderF64/RelayDecoderI32/RelayDecoderI64`. These may be further limited in their messaging precision using the input parameters `data_scale_value` and `max_data_value` to effectively explore a range of non-native precisions such as `I5`.
     - Separately a fixed point implementation is available as `MinSumBPDecoderFixed` using the Rust [fixed-point](https://docs.rs/fixed/latest/fixed/) number crate.
+    - The integer and fixed-point implementations are not tested beyond basic checks and may not work as expected. Use the floating-point decoders for results.
 - The core MinSum BP implementation of Relay-BP is available as `relay_bp.MinSumBPDecoder<Type>`.
 
 ## Development

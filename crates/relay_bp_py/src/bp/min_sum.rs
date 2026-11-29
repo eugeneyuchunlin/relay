@@ -18,7 +18,8 @@ use relay_bp::bp::min_sum::{MinSumBPDecoder, MinSumDecoderConfig};
 use relay_bp::decoder::Bit;
 
 macro_rules! create_bp_interface {
-    ($name: ident, $type: ident) => {
+    ($name: ident, $type: ident, $doc: literal) => {
+        #[doc = $doc]
         #[pyclass(extends=DynDecoder, subclass, module = "bp")]
         #[allow(dead_code)]
         pub struct $name {}
@@ -26,7 +27,7 @@ macro_rules! create_bp_interface {
         #[pymethods]
         impl $name {
             #[new]
-            #[pyo3(signature = (check_matrix, error_priors, max_iter=200, alpha=None, alpha_iteration_scaling_factor=1.0, gamma0=None, data_scale_value=None, max_data_value=None, int_bits=None, frac_bits=None))]
+            #[pyo3(signature = (check_matrix, error_priors, max_iter=200, alpha=None, alpha_iteration_scaling_factor=1.0, gamma0=None, data_scale_value=None, max_data_value=None, int_bits=None, frac_bits=None, min_log_prior_ratio=None))]
             #[allow(clippy::missing_transmute_annotations, clippy::too_many_arguments)]
             pub fn new(
                 py: Python<'_>,
@@ -40,7 +41,8 @@ macro_rules! create_bp_interface {
                 max_data_value: Option<f64>,
                 int_bits: Option<isize>,
                 frac_bits: Option<isize>,
-            ) -> PyResult<(Self, DynDecoder)> {
+                min_log_prior_ratio: Option<f64>,
+            ) -> PyResult<PyClassInitializer<Self>> {
                 let min_sum_decoder = Self {};
 
                 let config = MinSumDecoderConfig {
@@ -53,6 +55,7 @@ macro_rules! create_bp_interface {
                     max_data_value,
                     int_bits,
                     frac_bits,
+                    min_log_prior_ratio,
                 };
 
 
@@ -62,7 +65,7 @@ macro_rules! create_bp_interface {
                 );
 
                 let dyn_decoder = DynDecoder(Box::new(inner_decoder));
-                Ok((min_sum_decoder, dyn_decoder))
+                Ok(PyClassInitializer::from(dyn_decoder).add_subclass(min_sum_decoder))
             }
 
             pub fn decode<'py>(
@@ -117,10 +120,34 @@ macro_rules! create_bp_interface {
     };
 }
 
-create_bp_interface!(MinSumBPDecoderF32, f32);
-create_bp_interface!(MinSumBPDecoderF64, f64);
+create_bp_interface!(
+    MinSumBPDecoderF32,
+    f32,
+    "Min-sum BP decoder with 32-bit floating-point messages."
+);
+create_bp_interface!(
+    MinSumBPDecoderF64,
+    f64,
+    "Min-sum BP decoder with 64-bit floating-point messages."
+);
 
-create_bp_interface!(MinSumBPDecoderI8, i8);
-create_bp_interface!(MinSumBPDecoderI16, i16);
-create_bp_interface!(MinSumBPDecoderI32, i32);
-create_bp_interface!(MinSumBPDecoderI64, i64);
+create_bp_interface!(
+    MinSumBPDecoderI8,
+    i8,
+    "Min-sum BP decoder with 8-bit integer messages.\n\nThe integer implementations are not tested beyond basic checks and may not work as expected."
+);
+create_bp_interface!(
+    MinSumBPDecoderI16,
+    i16,
+    "Min-sum BP decoder with 16-bit integer messages.\n\nThe integer implementations are not tested beyond basic checks and may not work as expected."
+);
+create_bp_interface!(
+    MinSumBPDecoderI32,
+    i32,
+    "Min-sum BP decoder with 32-bit integer messages.\n\nThe integer implementations are not tested beyond basic checks and may not work as expected."
+);
+create_bp_interface!(
+    MinSumBPDecoderI64,
+    i64,
+    "Min-sum BP decoder with 64-bit integer messages.\n\nThe integer implementations are not tested beyond basic checks and may not work as expected."
+);
